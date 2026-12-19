@@ -701,22 +701,32 @@ const MCU_CHARACTERS={
 };
 
 /* ── TMDB API ── */
-async function tmdbSearch(title,type){
+async function tmdbSearch(title,type,limit=6){
   const q=title.replace(/\s*\(.*?\)/g,'').replace(/:\s*(season|s)\s*\d+/i,'').trim();
+  const kind=type==='movie'?'movie':'tv';
+  const pages=Math.min(5,Math.max(1,Math.ceil(limit/20)));
   try{
-    const r=await fetch(
-      `https://api.themoviedb.org/3/search/${type==='movie'?'movie':'tv'}?query=${encodeURIComponent(q)}&language=en-US&page=1`,
-      {headers:{'Authorization':`Bearer ${TOKEN}`}}
-    );
-    if(!r.ok)return[];
-    const d=await r.json();
-    return(d.results||[]).slice(0,6).map(x=>({
-      tmdbId:x.id,title:x.title||x.name||'',
-      year:(x.release_date||x.first_air_date||'').slice(0,4),
-      date:x.release_date||x.first_air_date||'',
-      poster:x.poster_path?`${IMG}${x.poster_path}`:null,
-      description:x.overview||'',
-    }));
+    const out=[],seen=new Set();
+    for(let page=1;page<=pages;page++){
+      const r=await fetch(
+        `https://api.themoviedb.org/3/search/${kind}?query=${encodeURIComponent(q)}&language=en-US&page=${page}`,
+        {headers:{'Authorization':`Bearer ${TOKEN}`}}
+      );
+      if(!r.ok)break;
+      const d=await r.json();
+      for(const x of d.results||[]){
+        if(seen.has(x.id))continue;seen.add(x.id);
+        out.push({
+          tmdbId:x.id,title:x.title||x.name||'',
+          year:(x.release_date||x.first_air_date||'').slice(0,4),
+          date:x.release_date||x.first_air_date||'',
+          poster:x.poster_path?`${IMG}${x.poster_path}`:null,
+          description:x.overview||'',
+        });
+      }
+      if(page>=(d.total_pages||1))break;
+    }
+    return out.slice(0,limit);
   }catch{return[];}
 }
 
@@ -2049,7 +2059,7 @@ function AddModal({onClose,onAdd,onAddMCU}){
   const doSearch=async()=>{
     if(!q.trim())return;
     setLoading(true);setSel(null);resetTV();
-    const r=await tmdbSearch(q,mtype);
+    const r=await tmdbSearch(q,mtype==='mcu'?mcuItemType:mtype,60);
     const sorted=mtype==='movie'&&movieIntent==='watch'
       ?[...r].sort((a,b)=>{const af=a.date&&a.date>=TODAY()?1:0,bf=b.date&&b.date>=TODAY()?1:0;return bf-af;})
       :r;
@@ -2061,9 +2071,14 @@ function AddModal({onClose,onAdd,onAddMCU}){
 
   const handleAdd=async()=>{
     if(mtype==='mcu'){
-      if(!q.trim())return;
+      if(!sel&&!q.trim())return;
       setAdding(true);
-      const newItem=mkMCU(q.trim(),mcuPhase,'',false,mcuItemType);
+      const newItem=mkMCU(sel?sel.title:q.trim(),mcuPhase,'',false,mcuItemType);
+      if(sel){
+        Object.assign(newItem,{tmdbId:sel.tmdbId,poster:sel.poster,description:sel.description,tmdbFetched:true});
+        const d=sel.date&&parseDate(sel.date);
+        if(d)newItem.releaseDate=`${d.getMonth()+1}/${d.getDate()}/${String(d.getFullYear()).slice(2)}`;
+      }
       onAddMCU(newItem);
       setAdding(false);onClose();return;
     }
@@ -2150,8 +2165,8 @@ function AddModal({onClose,onAdd,onAddMCU}){
               {MCU_PHASES.map(p=><option key={p} value={p}>{p}</option>)}
             </select>
             <div className="intent-toggle" style={{marginBottom:12}}>
-              <button className={`intent-btn${mcuItemType==='movie'?' on':''}`} onClick={()=>setMcuItemType('movie')}>Movie</button>
-              <button className={`intent-btn${mcuItemType==='tv'?' on':''}`} onClick={()=>setMcuItemType('tv')}>Series</button>
+              <button className={`intent-btn${mcuItemType==='movie'?' on':''}`} onClick={()=>{setMcuItemType('movie');setResults([]);setSel(null);}}>Movie</button>
+              <button className={`intent-btn${mcuItemType==='tv'?' on':''}`} onClick={()=>{setMcuItemType('tv');setResults([]);setSel(null);}}>Series</button>
             </div>
           </>
         )}
