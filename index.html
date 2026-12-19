@@ -902,8 +902,12 @@ async function fetchMCUItem(item){
   if(item.phase==='Rumored')return{tmdbFetched:true};
   const q=item.title.replace(/\s*\([Ss]\d+\)/g,'').replace(/\s+Season\s+\d+/gi,'').replace(/\*/g,'').replace(/\s*\(.*?\)/g,'').trim();
   try{
-    const results=await tmdbSearch(q,item.type);
-    const r=results[0];
+    const results=await tmdbSearch(q,item.type,20);
+    // Prefer the exact TMDB entry, then one released the same year, before the top hit
+    const yr=parseDate(item.releaseDate)?.getFullYear();
+    const r=(item.tmdbId&&results.find(x=>x.tmdbId===item.tmdbId))
+      ||(yr&&results.find(x=>+x.year===yr))
+      ||results[0];
     if(!r)return{tmdbFetched:true};
     const upd={poster:r.poster,description:r.description,tmdbId:r.tmdbId,tmdbFetched:true};
     // Fill in a release date if the entry has none, so it sorts and charts correctly
@@ -2415,6 +2419,24 @@ function App(){
   useEffect(()=>{
     try{localStorage.setItem('mcu-list-order-v1',JSON.stringify(mcuListOrder));}catch{}
   },[mcuListOrder]);
+  // One-time repair: posters on MCU movies could have been replaced by the wrong
+  // search hit (e.g. "Spider-Man" 2002 got a newer movie's poster). Re-match by release year.
+  useEffect(()=>{
+    if(localStorage.getItem('mcu-poster-fix-v1'))return;
+    const need=mcuItems.filter(i=>i.type==='movie'&&i.phase!=='Rumored'&&parseDate(i.releaseDate));
+    let ok=0;
+    const tasks=need.map(item=>async()=>{
+      const yr=parseDate(item.releaseDate).getFullYear();
+      const q=item.title.replace(/\s*\(.*?\)/g,'').replace(/\*/g,'').trim();
+      const results=await tmdbSearch(q,'movie',20);
+      if(results.length)ok++;
+      const r=results.find(x=>+x.year===yr);
+      if(!r||r.tmdbId===item.tmdbId)return;
+      setMcuItems(prev=>prev.map(i=>i.id===item.id?{...i,poster:r.poster,description:r.description,tmdbId:r.tmdbId}:i));
+    });
+    // Only mark done if TMDB was reachable, so an offline launch retries next time
+    Promise.resolve(runQ(tasks,4)).then(()=>{if(ok)try{localStorage.setItem('mcu-poster-fix-v1','1');}catch{}});
+  },[]);// eslint-disable-line
   useEffect(()=>{
     const need=mcuItems.filter(i=>!i.tmdbFetched);
     if(!need.length)return;
@@ -2507,6 +2529,8 @@ function App(){
   const addMCUItem=useCallback(item=>{
     setMcuItems(p=>[...p,item]);
     if(item.phase!=='Rumored')setMcuRanking(p=>[...p,item.id]);
+    // Already picked from search results: keep that exact poster/description
+    if(item.tmdbFetched)return;
     // Pull poster/description right away rather than waiting for the next reload
     fetchMCUItem(item).then(upd=>{
       if(upd)setMcuItems(p=>p.map(i=>i.id===item.id?{...i,...upd}:i));
