@@ -210,6 +210,21 @@ button,input,select{font-family:inherit}
 .nsz-text{flex:1}
 .nsz-label{color:var(--text);font-size:13px;font-weight:600}
 .nsz-date{color:var(--text2);font-size:11px;margin-top:2px}
+.wd{animation:fadeIn .2s ease}
+.wd-title{font-size:15px;font-weight:700;margin:4px 0 14px;text-align:center}
+.wd-opt{align-items:center;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--hl);color:var(--text);cursor:pointer;display:flex;gap:12px;margin-bottom:9px;padding:13px 14px;text-align:left;transition:background .15s,transform .15s,border-color .15s;width:100%;-webkit-tap-highlight-color:transparent}
+.wd-opt:hover{background:var(--card2);border-color:var(--stroke)}
+.wd-opt:active{transform:scale(.98)}
+.wd-opt:disabled{opacity:.6}
+.wd-opt-plain{background:none;box-shadow:none}
+.wd-ico{align-items:center;background:rgba(255,255,255,.08);border-radius:11px;display:flex;flex-shrink:0;font-size:18px;height:38px;justify-content:center;width:38px}
+.wd-txt{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+.wd-txt b{font-size:14px;font-weight:650}
+.wd-txt small{color:var(--text2);font-size:12px}
+.wd-cancel{background:none;border:none;color:var(--text2);cursor:pointer;display:block;font-size:13px;margin:6px auto 0;padding:8px 16px}
+.wd-genres{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.wd-genre{background:var(--card);border:1px solid var(--border);border-radius:99px;color:var(--text2);cursor:pointer;font-size:13px;font-weight:600;padding:8px 13px;transition:all .15s;-webkit-tap-highlight-color:transparent}
+.wd-genre.on{background:rgba(242,185,94,.16);border-color:rgba(242,185,94,.7);color:var(--accent)}
 .move-btn{background:rgba(242,185,94,.1);border:1px solid rgba(242,185,94,.55);border-radius:14px;color:var(--accent);cursor:pointer;font-size:13px;font-weight:600;padding:11px 8px;flex:1;text-align:center;-webkit-tap-highlight-color:transparent;transition:background .2s}
 .move-btn:hover{background:rgba(229,178,93,.2)}
 .watch-links{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
@@ -1190,7 +1205,7 @@ function FavoritesView({items,tab,onTap}){
     });
     return(
       <div className="fav-view">
-        {!sorted.length&&<div className="empty">No TV favorites yet — tap ⭐ in a show's detail</div>}
+        {!sorted.length&&<div className="empty">No TV favorites yet — mark a show Watched to add it here</div>}
         {sorted.map(i=><FavRow key={i.id} item={i} onTap={onTap}/>)}
       </div>
     );
@@ -1215,7 +1230,7 @@ function FavoritesView({items,tab,onTap}){
 
   return(
     <div className="fav-view">
-      {!favs.length&&<div className="empty">No movie favorites yet — tap ⭐ in a movie's detail</div>}
+      {!favs.length&&<div className="empty">No movie favorites yet — mark a movie Watched to add it here</div>}
       {favs.length>0&&(
         <>
           <BestPictureSection items={bpMovies} onTap={onTap}/>
@@ -1342,6 +1357,9 @@ function DetailModal({item,onClose,onWatched,onRemove,onUpdateItem}){
   const[newSznDate,setNewSznDate]=React.useState(item.newSeasonDate||'');
   const[moving,setMoving]=React.useState(false);
   const[sznFetching,setSznFetching]=React.useState(false);
+  const[afterWatch,setAfterWatch]=React.useState(false); // "What next?" step after tapping Watched
+  const[favPick,setFavPick]=React.useState(false);
+  const[favGenre,setFavGenre]=React.useState(item.genre||'');
 
   const isTV=item.type==='tv';
   const isWatch=isTV&&item.category==='released';
@@ -1416,6 +1434,78 @@ function DetailModal({item,onClose,onWatched,onRemove,onUpdateItem}){
     onUpdateItem(item.id,upd);setMoving(false);onClose();
   };
 
+  // ── After "Watched" ──
+  const canWatch=isMovie?item.category!=='comingSoon':(isWatch||isRewatch);
+  const allSeasons=Array.from({length:item.totalSeasons||0},(_,i)=>i+1);
+  const wdFavorite=async()=>{
+    setMoving(true);
+    const upd={category:'favorite',favorite:true,newSeasonAnnounced:false,newSeasonDate:'',inTheaters:false};
+    if(isMovie)upd.genre=favGenre;
+    else if(item.tmdbId){
+      const dets=await fetchTVDetails(item.tmdbId);
+      if(dets)Object.assign(upd,{tvDetailsFetched:true,...buildTVDisplay(dets,'favorite')});
+    }
+    onUpdateItem(item.id,upd);setMoving(false);onClose();
+  };
+  const wdNewSeason=async()=>{
+    setMoving(true);
+    let d=item.newSeasonDate||'';
+    if(item.tmdbId){
+      const dets=await fetchTVDetails(item.tmdbId);
+      d=dets?.upcomingSeason?.date||d;
+    }
+    onUpdateItem(item.id,{category:'comingSoon',newSeasonAnnounced:true,newSeasonDate:d,
+      watchedSeasons:allSeasons,tvDetailsFetched:true});
+    setMoving(false);onClose();
+  };
+  const wdDone=()=>{onWatched(item.id);onClose();};
+
+  const whatNext=(
+    <div className="wd">
+      <div className="wd-title">✓ Watched! What's next?</div>
+      {favPick&&isMovie?(
+        <>
+          <div className="season-label">Pick a genre</div>
+          <div className="wd-genres">
+            {GENRES.map(g=>(
+              <button key={g} className={`wd-genre${favGenre===g?' on':''}`} onClick={()=>setFavGenre(g)}>{g}</button>
+            ))}
+          </div>
+          <div className="dm-actions">
+            <button className="btn" onClick={()=>setFavPick(false)}>Back</button>
+            <button className="btn btn-gold" disabled={!favGenre||moving} onClick={wdFavorite}>
+              {moving?<span className="spinner"/>:'⭐ Add to Favorites'}
+            </button>
+          </div>
+        </>
+      ):(
+        <>
+          <button className="wd-opt" disabled={moving} onClick={()=>isMovie?setFavPick(true):wdFavorite()}>
+            <span className="wd-ico">⭐</span>
+            <span className="wd-txt"><b>Add to Favorites</b><small>{isMovie?'Choose a genre next':'Keep it in your TV favorites'}</small></span>
+          </button>
+          {!isMovie&&(
+            <button className="wd-opt" disabled={moving} onClick={wdNewSeason}>
+              <span className="wd-ico">🔔</span>
+              <span className="wd-txt"><b>New season announced</b><small>Move to Coming Soon</small></span>
+            </button>
+          )}
+          {!isMovie&&!isRewatch&&(
+            <button className="wd-opt" disabled={moving} onClick={handleMoveToRewatch}>
+              <span className="wd-ico">🔁</span>
+              <span className="wd-txt"><b>Move to Rewatch</b><small>Watch it again someday</small></span>
+            </button>
+          )}
+          <button className="wd-opt wd-opt-plain" disabled={moving} onClick={wdDone}>
+            <span className="wd-ico">{moving?<span className="spinner"/>:'✓'}</span>
+            <span className="wd-txt"><b>{isMovie?"Don't add to Favorites":'None of these'}</b><small>Remove it from your list</small></span>
+          </button>
+          <button className="wd-cancel" onClick={()=>setAfterWatch(false)}>Cancel</button>
+        </>
+      )}
+    </div>
+  );
+
   return(
     <div className="overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
       <div className="dm-outer" onClick={e=>e.target===e.currentTarget&&onClose()}>
@@ -1432,12 +1522,8 @@ function DetailModal({item,onClose,onWatched,onRemove,onUpdateItem}){
             {heroSub&&<span style={{color:'var(--text2)',fontSize:12}}>{heroSub}</span>}
             {date&&<span style={{color:'var(--accent)',fontSize:13,fontWeight:600}}>{date}</span>}
             {item.inTheaters&&<span className="badge" style={{background:'linear-gradient(135deg,#b52a2a,#e03c3c)',color:'#fff'}}>🎬 In Theaters</span>}
-            <button className={`star-btn${item.favorite?' on':''}`}
-              title={item.favorite?'Remove from favorites':'Add to favorites'}
-              onClick={e=>{e.stopPropagation();onUpdateItem(item.id,{favorite:!item.favorite});}}>
-              {item.favorite?'⭐':'☆'}
-            </button>
           </div>
+          {afterWatch?whatNext:<>
           {item.streaming&&item.streaming.length>0&&(
             <div className="watch-links">
               {item.streaming.map(svc=>{
@@ -1490,15 +1576,11 @@ function DetailModal({item,onClose,onWatched,onRemove,onUpdateItem}){
           <div className="dm-actions">
             <button className="btn" onClick={onClose}>Close</button>
             <button className="btn btn-danger" onClick={()=>{onRemove(item.id);onClose();}}>Remove</button>
-            {isWatch&&(
-              <button className="move-btn" onClick={handleMoveToRewatch} disabled={moving}>
-                {moving?<span className="spinner"/>:'Move to Rewatch →'}
-              </button>
-            )}
-            {isMovie&&item.category!=='comingSoon'&&(
-              <button className="btn btn-watched" onClick={()=>{onWatched(item.id);onClose();}}>✓ Watched</button>
+            {canWatch&&(
+              <button className="btn btn-watched" onClick={()=>setAfterWatch(true)}>✓ Watched</button>
             )}
           </div>
+          </>}
         </div>
       </div>
     </div>
