@@ -286,6 +286,12 @@ button,input,select{font-family:inherit}
 .mcu-phase-hdr{align-items:center;background:var(--card);border:1px solid var(--border);box-shadow:var(--hl);border-radius:14px;color:var(--text);cursor:pointer;display:flex;font-size:13px;font-weight:700;gap:8px;margin-bottom:0;margin-top:12px;padding:10px 14px;text-align:left;-webkit-tap-highlight-color:transparent;transition:background .15s;width:100%}
 .mcu-phase-hdr:hover{background:rgba(255,255,255,.08)}
 .mcu-phase-items{padding:0 6px}
+.mcu-phase-empty{color:var(--text2);font-size:12px;padding:12px 8px 6px}
+.mcu-add-sec-btn{background:none;border:1.5px dashed var(--stroke);border-radius:14px;color:var(--text2);cursor:pointer;font-size:13px;font-weight:600;margin-top:14px;padding:12px;width:100%;-webkit-tap-highlight-color:transparent;transition:color .15s,border-color .15s}
+.mcu-add-sec-btn:hover{border-color:rgba(242,185,94,.6);color:var(--accent)}
+.mcu-add-sec{background:var(--card);border:1px solid var(--border);border-radius:16px;margin-top:14px;padding:12px}
+.mcu-add-err{color:var(--red);font-size:12px;margin:-4px 2px 8px}
+.mcu-add-btns{display:flex;gap:8px;justify-content:flex-end}
 .mcu-progress{color:var(--text2);font-size:11px;font-weight:400}
 /* MCU Rankings */
 .mcu-rank-row{align-items:center;background:var(--card);border:1px solid var(--border);box-shadow:var(--hl);border-radius:14px;display:flex;gap:9px;margin-bottom:7px;padding:8px 10px;transition:box-shadow .15s}
@@ -315,6 +321,24 @@ button,input,select{font-family:inherit}
 .st-bar-val{color:var(--accent);flex-shrink:0;font-size:11px;font-weight:700}
 .st-bar-track{background:rgba(255,255,255,.07);border-radius:99px;height:6px;overflow:hidden}
 .st-bar-fill{border-radius:99px;height:100%;transition:width .4s}
+.hero-card{background:linear-gradient(135deg,color-mix(in srgb,var(--hc) 16%,transparent),var(--card) 55%);border:1px solid var(--border);border-left:3px solid var(--hc);border-radius:18px;box-shadow:var(--hl);margin-bottom:10px;padding:13px 14px}
+.hero-top{align-items:center;display:flex;gap:10px;margin-bottom:10px}
+.hero-rank{color:var(--hc);font-size:13px;font-weight:800;min-width:22px}
+.hero-emoji{font-size:24px}
+.hero-name{font-size:16px;font-weight:750}
+.hero-actor{color:var(--text2);font-size:11px;margin-top:2px}
+.hero-stats{display:flex;gap:8px;margin-bottom:10px}
+.hero-stat{background:rgba(0,0,0,.2);border-radius:12px;display:flex;flex:1;flex-direction:column;padding:8px 10px}
+.hero-stat b{color:var(--text);font-size:16px;font-weight:800}
+.hero-stat span{color:var(--text2);font-size:10px;font-weight:700;letter-spacing:.5px;margin-top:2px;text-transform:uppercase}
+.hero-none{color:var(--text2);font-size:12px;margin-bottom:10px}
+.hero-line{align-items:baseline;color:var(--text2);cursor:pointer;display:flex;font-size:12px;gap:5px;margin-bottom:6px;white-space:nowrap}
+.hero-line i{flex-shrink:0;font-style:normal}
+.hero-line b{color:var(--text);flex:1;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hero-line span{color:var(--accent);flex-shrink:0;font-weight:700}
+.hero-fact{background:rgba(0,0,0,.2);border-radius:12px;color:var(--text);cursor:pointer;font-size:12.5px;line-height:1.5;margin-top:8px;padding:10px 12px;-webkit-tap-highlight-color:transparent}
+.hero-fact-lab{color:var(--hc);display:block;font-size:10px;font-weight:800;letter-spacing:.6px;margin-bottom:4px;text-transform:uppercase}
+.hero-fact-lab em{color:var(--text2);font-style:normal;font-weight:600;letter-spacing:0;text-transform:none}
 .st-row{align-items:center;background:var(--card);border:1px solid var(--border);box-shadow:var(--hl);border-radius:14px;cursor:pointer;display:flex;gap:10px;margin-bottom:6px;padding:8px 11px;-webkit-tap-highlight-color:transparent}
 .st-row-rank{color:var(--accent);flex-shrink:0;font-size:14px;font-weight:800;min-width:26px;text-align:center}
 .st-row-info{flex:1;min-width:0}
@@ -599,7 +623,19 @@ const FAVS_DATA=[
 ];
 
 /* ── MCU DATA ── */
-const MCU_PHASES=['Phase 1','Phase 2','Phase 3','Phase 4','Phase 5','Phase 6','Other Universes','Announced','Rumored'];
+const BASE_MCU_PHASES=['Phase 1','Phase 2','Phase 3','Phase 4','Phase 5','Phase 6','Other Universes','Announced','Rumored'];
+// MCU_PHASES = built-in phases plus sections the user added (e.g. "Phase 7"), which go before "Other Universes".
+// Kept as one shared array (updated in place) so every view and picker sees the same list.
+const MCU_PHASES=[...BASE_MCU_PHASES];
+const CUSTOM_PHASE_COLORS=['#e8743c','#d4507a','#3cb8c9','#9bc94a','#b07be0','#e0c23c'];
+function applyCustomPhases(list){
+  const at=BASE_MCU_PHASES.indexOf('Other Universes');
+  MCU_PHASES.splice(0,MCU_PHASES.length,...BASE_MCU_PHASES.slice(0,at),...list,...BASE_MCU_PHASES.slice(at));
+  list.forEach((p,i)=>{if(typeof MCU_PHASE_COLORS!=='undefined'&&!MCU_PHASE_COLORS[p])MCU_PHASE_COLORS[p]=CUSTOM_PHASE_COLORS[i%CUSTOM_PHASE_COLORS.length];});
+}
+function loadCustomPhases(){
+  try{const a=JSON.parse(localStorage.getItem('mcu-custom-phases-v1')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[];}catch{return[];}
+}
 const mkMCU=(title,phase,date,watched,type='movie')=>({id:uid(),title,phase,releaseDate:date,watched:!!watched,type,season:'',poster:null,description:'',tmdbId:null,tmdbFetched:false});
 
 const MCU_DATA=(()=>{
@@ -1621,6 +1657,7 @@ function mcuTime(item){
   return y?new Date(y,6,1).getTime():null;
 }
 const MCU_PHASE_COLORS={'Phase 1':'#e5b25d','Phase 2':'#d98d3a','Phase 3':'#e05b5b','Phase 4':'#7b6ce0','Phase 5':'#4a9fe0','Phase 6':'#1a9c5b','Other Universes':'#c76bb0','Announced':'#8888aa'};
+applyCustomPhases(loadCustomPhases());
 
 // A phase's display order: the user's manual arrangement if they've moved things,
 // otherwise chronological by release date.
@@ -1663,7 +1700,7 @@ function MCURow({item,isFirst,isLast,onToggleWatched,onTap,onMoveUp,onMoveDown})
   );
 }
 
-function MCUPhaseSection({phase,items,manual,onToggleWatched,onTap,onMove,onReset}){
+function MCUPhaseSection({phase,items,manual,onToggleWatched,onTap,onMove,onReset,onDelete}){
   const[open,setOpen]=useState(phase!=='Rumored'&&phase!=='Announced'?true:false);
   const watched=items.filter(i=>i.watched).length;
   return(
@@ -1674,9 +1711,14 @@ function MCUPhaseSection({phase,items,manual,onToggleWatched,onTap,onMove,onRese
           <span className="mcu-reset" title="Back to date order"
             onClick={e=>{e.stopPropagation();onReset();}}>↺</span>
         )}
+        {onDelete&&!items.length&&(
+          <span className="mcu-reset" title="Remove this section"
+            onClick={e=>{e.stopPropagation();onDelete();}}>✕</span>
+        )}
         <span className="mcu-progress">{watched}/{items.length}</span>
         <span style={{color:'var(--text2)',fontSize:11,marginLeft:6}}>{open?'▾':'▸'}</span>
       </div>
+      {open&&!items.length&&<div className="mcu-phase-empty">Nothing here yet — tap ＋ Add and pick “{phase}” in the MCU tab.</div>}
       {open&&<div className="mcu-phase-items">{items.map((i,idx)=>(
         <MCURow key={i.id} item={i}
           isFirst={idx===0} isLast={idx===items.length-1}
@@ -1687,7 +1729,14 @@ function MCUPhaseSection({phase,items,manual,onToggleWatched,onTap,onMove,onRese
   );
 }
 
-function MCUListView({mcuItems,listOrder,onToggleWatched,onTap,onReorderPhase,onResetPhase}){
+function MCUListView({mcuItems,listOrder,onToggleWatched,onTap,onReorderPhase,onResetPhase,customPhases=[],onAddPhase,onDeletePhase}){
+  const[adding,setAdding]=useState(false);
+  const[name,setName]=useState('');
+  const clean=name.trim().replace(/\s+/g,' ');
+  const dup=MCU_PHASES.some(p=>p.toLowerCase()===clean.toLowerCase());
+  const submit=()=>{if(!clean||dup)return;onAddPhase(clean);setName('');setAdding(false);};
+  // Suggest the next phase number after the highest "Phase N"
+  const nextN=Math.max(0,...MCU_PHASES.map(p=>+(p.match(/^Phase (\d+)$/)||[])[1]||0))+1;
   const byPhase={};
   MCU_PHASES.forEach(p=>{byPhase[p]=[];});
   mcuItems.forEach(i=>{if(byPhase[i.phase])byPhase[i.phase].push(i);});
@@ -1695,13 +1744,28 @@ function MCUListView({mcuItems,listOrder,onToggleWatched,onTap,onReorderPhase,on
     <div>
       {MCU_PHASES.map(phase=>{
         const items=orderPhaseItems(byPhase[phase]||[],phase,listOrder);
-        if(!items.length)return null;
+        const custom=customPhases.includes(phase);
+        if(!items.length&&!custom)return null;
         return<MCUPhaseSection key={phase} phase={phase} items={items}
           manual={!!(listOrder&&listOrder[phase])}
           onToggleWatched={onToggleWatched} onTap={onTap}
           onMove={(ordered,idx,dir)=>onReorderPhase(phase,ordered,idx,dir)}
-          onReset={()=>onResetPhase(phase)}/>;
+          onReset={()=>onResetPhase(phase)}
+          onDelete={custom?()=>onDeletePhase(phase):null}/>;
       })}
+      {adding?(
+        <div className="mcu-add-sec">
+          <input className="minput" autoFocus placeholder={`Section name, e.g. Phase ${nextN}`} value={name}
+            onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')submit();if(e.key==='Escape')setAdding(false);}}/>
+          {dup&&<div className="mcu-add-err">There's already a section called “{clean}”.</div>}
+          <div className="mcu-add-btns">
+            <button className="btn" onClick={()=>{setAdding(false);setName('');}}>Cancel</button>
+            <button className="btn btn-gold" disabled={!clean||dup} onClick={submit}>Add section</button>
+          </div>
+        </div>
+      ):(
+        <button className="mcu-add-sec-btn" onClick={()=>{setName(`Phase ${nextN}`);setAdding(true);}}>＋ Add section</button>
+      )}
     </div>
   );
 }
@@ -1801,6 +1865,99 @@ function StatRow({item,onTap}){
   );
 }
 
+/* ── Favorite heroes (Stats) ── */
+// In order of preference. `titles`/`re` catch titles outside MCU_CHARACTERS (Other Universes etc.).
+const FAV_HEROES=[
+  {name:'Spider-Man',emoji:'🕷️',color:'#e2453c',actor:'Tom Holland',role:'Peter Parker',from:2016,to:null,
+   re:/spider-man/i,not:/spider-verse/i,
+   facts:[
+    'Three actors have played a live-action Peter Parker: Tobey Maguire (2002–07), Andrew Garfield (2012–14) and Tom Holland (2016–). All three suited up together in No Way Home.',
+    'Tom Holland was 19 when he was cast, and debuted in Captain America: Civil War (2016).',
+    'Before Spider-Man, Tom Holland played the lead in Billy Elliot the Musical in London’s West End.',
+    'Spider-Man first swung onto the page in Amazing Fantasy #15 (1962), created by Stan Lee and Steve Ditko.',
+   ]},
+  {name:'Iron Man',emoji:'🦾',color:'#e0a53c',actor:'Robert Downey Jr.',role:'Tony Stark',from:2008,to:2019,
+   re:/^iron man( \d)?$/i,
+   facts:[
+    'Robert Downey Jr. played Tony Stark in 10 films over 11 years, from Iron Man (2008) to Avengers: Endgame (2019).',
+    'The final line of Iron Man (2008), “I am Iron Man,” wasn’t in the original script. It became the line that bookends his whole arc.',
+    'Robert Downey Jr. is returning to the MCU, this time as Doctor Doom in Avengers: Doomsday.',
+    'Iron Man first appeared in Tales of Suspense #39 (1963).',
+   ]},
+  {name:'Wolverine',emoji:'🐺',color:'#e8c53c',actor:'Hugh Jackman',role:'Logan',from:2000,to:2024,
+   titles:['X-Men','X2','X2: X-Men United','X-Men: The Last Stand','X-Men Origins: Wolverine','X-Men: First Class','The Wolverine','X-Men: Days of Future Past','X-Men: Apocalypse','Logan'],
+   re:/wolverine/i,
+   facts:[
+    'Hugh Jackman played Wolverine for 24 years, from X-Men (2000) to Deadpool & Wolverine (2024), and holds a Guinness World Record for the longest career as a live-action Marvel superhero.',
+    'Jackman was a last-minute replacement: Dougray Scott was cast first but had to drop out because Mission: Impossible 2 ran long.',
+    'Deadpool & Wolverine was the first time Jackman wore Wolverine’s classic yellow-and-blue comic suit.',
+    'Wolverine’s first full comic appearance was The Incredible Hulk #181 (1974).',
+   ]},
+  {name:'Scarlet Witch',emoji:'🔮',color:'#d6325f',actor:'Elizabeth Olsen',role:'Wanda Maximoff',from:2014,to:null,
+   re:/wandavision|scarlet witch/i,
+   facts:[
+    'Elizabeth Olsen first appeared as Wanda in the mid-credits scene of Captain America: The Winter Soldier (2014).',
+    'Wanda isn’t actually called “the Scarlet Witch” on screen until the finale of WandaVision.',
+    'WandaVision earned Elizabeth Olsen an Emmy nomination for Lead Actress in a Limited Series.',
+    'The Scarlet Witch first appeared in X-Men #4 (1964), alongside her twin brother Quicksilver.',
+   ]},
+  {name:'Miles Morales',emoji:'🎨',color:'#c23cd6',actor:'Shameik Moore',role:'Miles (voice)',from:2018,to:null,
+   re:/spider-verse/i,
+   facts:[
+    'Shameik Moore voices Miles in Into the Spider-Verse (2018) and Across the Spider-Verse (2023).',
+    'Into the Spider-Verse won the Oscar for Best Animated Feature.',
+    'Miles was created by Brian Michael Bendis and Sara Pichelli, and first suited up in 2011.',
+    'Donald Glover, whose fan campaign helped inspire Miles, played his uncle Aaron Davis in Spider-Man: Homecoming, then showed up in live action as the Prowler in Across the Spider-Verse.',
+   ]},
+];
+function heroIn(item,h){
+  const t=mcuBaseTitle(item.title);
+  if(mcuChars(item).includes(h.name))return true;
+  if(h.titles&&h.titles.includes(t))return true;
+  return !!(h.re&&h.re.test(t)&&!(h.not&&h.not.test(t)));
+}
+
+function heroTitle(item){
+  const m=mcuSeasonLabel(item).match(/\d+/);
+  return mcuBaseTitle(item.title)+(m?` (S${m[0]})`:'');
+}
+function HeroCard({hero,rank,stats,onTap}){
+  const[fi,setFi]=useState(0);
+  const yrs=(hero.to||new Date().getFullYear())-hero.from;
+  return(
+    <div className="hero-card" style={{'--hc':hero.color}}>
+      <div className="hero-top">
+        <span className="hero-rank">#{rank}</span>
+        <span className="hero-emoji">{hero.emoji}</span>
+        <div style={{flex:1,minWidth:0}}>
+          <div className="hero-name">{hero.name}</div>
+          <div className="hero-actor">{hero.actor} · {hero.role} {hero.to?`${hero.from}–${hero.to}`:`since ${hero.from}`} · {yrs} yrs</div>
+        </div>
+      </div>
+      {stats.total?(
+        <div className="hero-stats">
+          <div className="hero-stat"><b>{stats.seen}/{stats.total}</b><span>seen</span></div>
+          <div className="hero-stat"><b>{stats.avg?`#${Math.round(stats.avg)}`:'—'}</b><span>avg rank</span></div>
+          <div className="hero-stat"><b>{stats.ranked.length}</b><span>ranked</span></div>
+        </div>
+      ):<div className="hero-none">None in your list yet</div>}
+      {stats.best&&(
+        <div className="hero-line" onClick={()=>onTap(stats.best)}><i>🏆 Your best:</i><b>{heroTitle(stats.best)}</b><span>#{stats.best.rank}</span></div>
+      )}
+      {stats.worst&&stats.worst.id!==stats.best?.id&&(
+        <div className="hero-line" onClick={()=>onTap(stats.worst)}><i>🥶 Lowest:</i><b>{heroTitle(stats.worst)}</b><span>#{stats.worst.rank}</span></div>
+      )}
+      {stats.next&&(
+        <div className="hero-line" onClick={()=>onTap(stats.next)}><i>⏭️ Next up:</i><b>{heroTitle(stats.next)}</b><span>{stats.next.releaseDate}</span></div>
+      )}
+      <div className="hero-fact" onClick={()=>setFi(i=>(i+1)%hero.facts.length)}>
+        <span className="hero-fact-lab">Did you know? <em>{fi+1}/{hero.facts.length} · tap for more</em></span>
+        {hero.facts[fi]}
+      </div>
+    </div>
+  );
+}
+
 function MCUStatsView({mcuItems,ranking,onTap}){
   const[sel,setSel]=useState(null);
   const ranked=rankedWatched(mcuItems,ranking).map((it,idx)=>({...it,rank:idx+1}));
@@ -1850,11 +2007,24 @@ function MCUStatsView({mcuItems,ranking,onTap}){
   const yearStats=Object.keys(yearMap).map(y=>({key:y,count:yearMap[y].length,avgRank:avgRankOf(yearMap[y])}))
     .sort((a,b)=>a.avgRank-b.avgRank);
 
-  const charMap={};
-  ranked.forEach(i=>mcuChars(i).forEach(c=>{(charMap[c]=charMap[c]||[]).push(i);}));
-  const charAll=Object.keys(charMap).map(c=>({key:c,count:charMap[c].length,avgRank:avgRankOf(charMap[c])}));
-  const charBest=charAll.filter(c=>c.count>=2).sort((a,b)=>a.avgRank-b.avgRank).slice(0,8);
-  const charMost=[...charAll].sort((a,b)=>b.count-a.count||a.avgRank-b.avgRank).slice(0,8);
+  /* ── Favorite heroes ── */
+  const now=Date.now();
+  const listed=mcuItems.filter(i=>i.phase!=='Rumored');
+  const heroStats=FAV_HEROES.map(h=>{
+    const all=listed.filter(i=>heroIn(i,h));
+    const rk=ranked.filter(i=>heroIn(i,h));
+    const upcoming=all.filter(i=>!i.watched&&mcuTime(i)!=null&&mcuTime(i)>now).sort((a,b)=>mcuTime(a)-mcuTime(b));
+    return{hero:h,total:all.length,seen:all.filter(i=>i.watched).length,ranked:rk,
+      avg:rk.length?avgRankOf(rk):null,best:rk[0]||null,worst:rk.length>1?rk[rk.length-1]:null,next:upcoming[0]||null};
+  });
+  const heroCount=i=>FAV_HEROES.filter(h=>heroIn(i,h)).length;
+  const withHero=ranked.filter(i=>heroCount(i)>0),noHero=ranked.filter(i=>heroCount(i)===0);
+  const teamUps=ranked.filter(i=>heroCount(i)>=2);
+  const bestTeamUp=teamUps[0]||null;
+  const mostHeroes=[...ranked].sort((a,b)=>heroCount(b)-heroCount(a)||a.rank-b.rank)[0];
+  const thisYear=new Date().getFullYear();
+  const actorYears=FAV_HEROES.reduce((s,h)=>s+((h.to||thisYear)-h.from),0);
+  const nextHero=heroStats.map(x=>x.next).filter(Boolean).sort((a,b)=>mcuTime(a)-mcuTime(b))[0];
 
   const topTen=ranked.slice(0,10);
   const topTenYears=topTen.map(mcuYear).filter(Boolean);
@@ -1872,7 +2042,7 @@ function MCUStatsView({mcuItems,ranking,onTap}){
           <div className="st-val" style={{fontSize:phaseStats.length&&phaseStats[0].key.length>9?16:21}}>
             {phaseStats.length?phaseStats[0].key:'—'}
           </div>
-          <div className="st-lab">Favourite phase</div>
+          <div className="st-lab">Favorite phase</div>
           <div className="st-sub">{phaseStats.length?`avg #${phaseStats[0].avgRank.toFixed(1)} · ${phaseStats[0].count} titles`:''}</div>
         </div>
         <div className="st-card">
@@ -1970,12 +2140,59 @@ function MCUStatsView({mcuItems,ranking,onTap}){
         {yearStats.slice(0,6).map(y=><StatBar key={y.key} label={y.key} count={y.count} avgRank={y.avgRank} total={N}/>)}
       </div>
 
-      {/* Characters */}
+      {/* Favorite heroes */}
       <div className="st-sec">
-        <div className="st-sec-title">Best-ranked heroes · 2+ appearances</div>
-        {charBest.map(c=><StatBar key={c.key} label={c.key} count={c.count} avgRank={c.avgRank} total={N}/>)}
-        <div className="st-sec-title" style={{marginTop:16}}>Most appearances</div>
-        {charMost.map(c=><StatBar key={c.key} label={c.key} count={c.count} avgRank={c.avgRank} total={N} color="#4a9fe0"/>)}
+        <div className="st-sec-title">Your heroes</div>
+        <div className="st-grid">
+          <div className="st-card">
+            <div className="st-val">{N?Math.round(withHero.length/N*100):0}%</div>
+            <div className="st-lab">Hero-powered</div>
+            <div className="st-sub">of your ranked titles star one of your 5</div>
+          </div>
+          <div className="st-card">
+            <div className="st-val">{withHero.length&&noHero.length?`#${Math.round(avgRankOf(withHero))}`:'—'}</div>
+            <div className="st-lab">Hero bias</div>
+            <div className="st-sub">{withHero.length&&noHero.length?`avg rank with your heroes vs #${Math.round(avgRankOf(noHero))} without`:'rank more titles to see'}</div>
+          </div>
+          <div className="st-card">
+            <div className="st-val">{actorYears}</div>
+            <div className="st-lab">Years in costume</div>
+            <div className="st-sub">your heroes’ actors, combined</div>
+          </div>
+          <div className="st-card">
+            <div className="st-val">{teamUps.length}</div>
+            <div className="st-lab">Team-ups</div>
+            <div className="st-sub">ranked titles with 2+ of your heroes</div>
+          </div>
+        </div>
+        {bestTeamUp&&(
+          <div className="st-cap" style={{marginTop:0,marginBottom:8}} onClick={()=>onTap(bestTeamUp)}>
+            <span className="st-cap-rank">#{bestTeamUp.rank}</span>
+            <div style={{flex:1,minWidth:0}}>
+              <div className="st-cap-title">🤝 Best team-up: {mcuBaseTitle(bestTeamUp.title)}</div>
+              <div className="st-cap-sub">{FAV_HEROES.filter(h=>heroIn(bestTeamUp,h)).map(h=>h.name).join(' + ')}</div>
+            </div>
+          </div>
+        )}
+        {mostHeroes&&heroCount(mostHeroes)>=3&&mostHeroes.id!==bestTeamUp?.id&&(
+          <div className="st-cap" style={{marginTop:0,marginBottom:8}} onClick={()=>onTap(mostHeroes)}>
+            <span className="st-cap-rank">#{mostHeroes.rank}</span>
+            <div style={{flex:1,minWidth:0}}>
+              <div className="st-cap-title">🦸 Most of your heroes: {mcuBaseTitle(mostHeroes.title)}</div>
+              <div className="st-cap-sub">{FAV_HEROES.filter(h=>heroIn(mostHeroes,h)).map(h=>h.name).join(' + ')}</div>
+            </div>
+          </div>
+        )}
+        {nextHero&&(
+          <div className="st-cap" style={{marginTop:0,marginBottom:12}} onClick={()=>onTap(nextHero)}>
+            <span className="st-cap-rank">⏳</span>
+            <div style={{flex:1,minWidth:0}}>
+              <div className="st-cap-title">Next hero release: {heroTitle(nextHero)}</div>
+              <div className="st-cap-sub">{[nextHero.releaseDate,FAV_HEROES.filter(h=>heroIn(nextHero,h)).map(h=>h.name).join(' + ')].filter(Boolean).join(' · ')}</div>
+            </div>
+          </div>
+        )}
+        {heroStats.map((x,i)=><HeroCard key={x.hero.name} hero={x.hero} rank={i+1} stats={x} onTap={onTap}/>)}
       </div>
     </div>
   );
@@ -2046,14 +2263,14 @@ function MCUDetailModal({item,onClose,onUpdate,onRemove}){
   );
 }
 
-function SettingsModal({onClose,items,mcuItems,mcuRanking,mcuListOrder,onImport}){
+function SettingsModal({onClose,items,mcuItems,mcuRanking,mcuListOrder,customPhases,onImport}){
   const[token,setToken]=useState(()=>localStorage.getItem('gist-token')||'');
   const[gistId,setGistId]=useState(()=>localStorage.getItem('gist-id')||'');
   const[status,setStatus]=useState(null);
   const[syncing,setSyncing]=useState(false);
   const fileRef=useRef(null);
 
-  const buildPayload=()=>({version:1,exportedAt:new Date().toISOString(),watchlist:items,mcuItems,mcuRanking,mcuListOrder});
+  const buildPayload=()=>({version:1,exportedAt:new Date().toISOString(),watchlist:items,mcuItems,mcuRanking,mcuListOrder,mcuCustomPhases:customPhases});
 
   const persistSettings=(tok,gid)=>{
     if(tok!==undefined){localStorage.setItem('gist-token',tok);}
@@ -2500,6 +2717,12 @@ function App(){
     try{const s=localStorage.getItem('mcu-ranking-v1');if(s)return JSON.parse(s);}catch{}
     return MCU_DATA.filter(i=>i.phase!=='Rumored').map(i=>i.id);
   });
+  const[customPhases,setCustomPhasesState]=useState(()=>loadCustomPhases());
+  const updateCustomPhases=useCallback(list=>{
+    applyCustomPhases(list);
+    try{localStorage.setItem('mcu-custom-phases-v1',JSON.stringify(list));}catch{}
+    setCustomPhasesState(list);
+  },[]);
   const[mcuListOrder,setMcuListOrder]=useState(()=>{
     try{const s=localStorage.getItem('mcu-list-order-v1');if(s)return JSON.parse(s);}catch{}
     return{};
@@ -2673,8 +2896,9 @@ function App(){
       if(d.mcuItems)setMcuItems(d.mcuItems);
       if(d.mcuRanking)setMcuRanking(d.mcuRanking);
       if(d.mcuListOrder)setMcuListOrder(d.mcuListOrder);
+      if(Array.isArray(d.mcuCustomPhases))updateCustomPhases(d.mcuCustomPhases.filter(x=>typeof x==='string'));
     }
-  },[]);
+  },[updateCustomPhases]);
 
   const counts=useMemo(()=>{
     const mv=items.filter(i=>i.type==='movie');
@@ -2758,7 +2982,10 @@ function App(){
               ?<MCUStatsView mcuItems={mcuItems} ranking={mcuRanking} onTap={setMcuDetail}/>
               :<MCUListView mcuItems={mcuItems} listOrder={mcuListOrder}
                   onToggleWatched={toggleMCUWatched} onTap={setMcuDetail}
-                  onReorderPhase={reorderMCUPhase} onResetPhase={resetMCUPhase}/>
+                  onReorderPhase={reorderMCUPhase} onResetPhase={resetMCUPhase}
+                  customPhases={customPhases}
+                  onAddPhase={p=>updateCustomPhases([...customPhases,p])}
+                  onDeletePhase={p=>updateCustomPhases(customPhases.filter(x=>x!==p))}/>
         ):section==='favorites'?(
           <FavoritesView items={items} tab={tab} onTap={it=>{setFavDetail(it);setDetail(null);}}/>
         ):(
@@ -2789,7 +3016,7 @@ function App(){
         />
       )}
       {mcuDetail&&<MCUDetailModal item={mcuDetail} onClose={()=>setMcuDetail(null)} onUpdate={updateMCUItem} onRemove={removeMCUItem}/>}
-      {showSettings&&<SettingsModal onClose={()=>setShowSettings(false)} items={items} mcuItems={mcuItems} mcuRanking={mcuRanking} mcuListOrder={mcuListOrder} onImport={importData}/>}
+      {showSettings&&<SettingsModal onClose={()=>setShowSettings(false)} items={items} mcuItems={mcuItems} mcuRanking={mcuRanking} mcuListOrder={mcuListOrder} customPhases={customPhases} onImport={importData}/>}
     </>
   );
 }
