@@ -1492,6 +1492,12 @@ function DetailModal({item,onClose,onWatched,onRemove,onUpdateItem}){
               <span className="wd-txt"><b>New season announced</b><small>Move to Coming Soon</small></span>
             </button>
           )}
+          {isMovie&&item.category!=='rewatch'&&(
+            <button className="wd-opt" disabled={moving} onClick={()=>{onUpdateItem(item.id,{category:'rewatch',inTheaters:false});onClose();}}>
+              <span className="wd-ico">🔁</span>
+              <span className="wd-txt"><b>Move to Rewatch</b><small>Watch it again someday</small></span>
+            </button>
+          )}
           {!isMovie&&!isRewatch&&(
             <button className="wd-opt" disabled={moving} onClick={handleMoveToRewatch}>
               <span className="wd-ico">🔁</span>
